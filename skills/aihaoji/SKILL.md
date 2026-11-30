@@ -124,7 +124,7 @@ Hermes Agent 对本仓库使用 `skills.external_dirs`。不要同时保留多�
 - 看全文/原文/润色稿：先问 `A：导出为 Markdown 文件到本地` / `B：直接在聊天里查看`；用户选 A 时用 `include_export_markdown=true`，选 B 时按 `semantic_chunk_no` 分块查看。
 - 看划线/高亮/批注/我的记录：调详情接口并传 `include_records=true`；重点读取 `data.records_detail.records`、`data.records_detail.my_record`、`data.records_detail.ai_highlights` 和 `data.records_detail.ai_highlights_status`。
 - 创建空白笔记：先询问并确认标题、目标笔记本和 Markdown 正文摘要，再调用 `POST /agent-open/api/v1/notes`；创建成功后用返回的 `note_id` 调详情接口 `semantic_view=full` 回读验证。
-- 用户发送链接并要求保存/解析时，走“创建内容解析任务”流程，不要把链接当作空白笔记正文，也不要只回复解释；用户指定笔记本名或路径时，先用 `/folders` 查到唯一对应的真实 ID，再填入顶层 `folder_id`。同名时先列出完整路径让用户选择。未指定笔记本时省略 `folder_id`，由服务端选择默认笔记本。
+- 用户发送链接并要求保存/解析时，先按接口参考的「支持的网址」核对来源，仅为支持的链接创建解析任务。YouTube 不支持。不要把链接当作空白笔记正文，也不要只回复解释；用户指定笔记本名或路径时，先用 `/folders` 查到唯一对应的真实 ID，再填入顶层 `folder_id`。同名时先列出完整路径让用户选择。未指定笔记本时省略 `folder_id`，由服务端选择默认笔记本。
 - 创建任务前展示来源、目标笔记本和解析操作并等待用户确认。确认后只提交一次；使用同一逻辑操作稳定的 `Idempotency-Key` 重试，不能因网络超时换新键盲目重建。
 - 链接解析受理后，使用创建响应的 `data.biz_id` 查询任务。确认完成并回读刚创建的笔记后，由当前调用 Skill 的助手在同一会话回复笔记标题和简短摘要。仍在解析时报告进度并保留任务 ID，用户追问时继续查询同一个任务。具体状态与回读规则见接口参考。
 
