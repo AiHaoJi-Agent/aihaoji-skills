@@ -125,6 +125,8 @@ Hermes Agent 对本仓库使用 `skills.external_dirs`。不要同时保留多�
 - 看划线/高亮/批注/我的记录：调详情接口并传 `include_records=true`；重点读取 `data.records_detail.records`、`data.records_detail.my_record`、`data.records_detail.ai_highlights` 和 `data.records_detail.ai_highlights_status`。
 - 创建空白笔记：先询问并确认标题、目标笔记本和 Markdown 正文摘要，再调用 `POST /agent-open/api/v1/notes`；创建成功后用返回的 `note_id` 调详情接口 `semantic_view=full` 回读验证。
 - 用户发送链接并要求保存/解析时，先按接口参考的「支持的网址」核对来源，仅为支持的链接创建解析任务。YouTube 不支持。不要把链接当作空白笔记正文，也不要只回复解释；用户指定笔记本名或路径时，先用 `/folders` 查到唯一对应的真实 ID，再填入顶层 `folder_id`。同名时先列出完整路径让用户选择。未指定笔记本时省略 `folder_id`，由服务端选择默认笔记本。
+- 腾讯会议分享文本先按接口参考的「腾讯会议录制」提取标题、链接和对应密码，再把规范化链接加入确认清单。
+- 小红书使用分享短链或带原始分享参数的单篇笔记链接。小宇宙、喜马拉雅和 Apple 播客按音频处理，没有图片也可以创建，并按实际正文和总结回读。
 - 每批最多 15 条不同的受支持链接。超过上限时请用户选定本批链接，提交前一次展示完整清单和目标笔记本并等待确认。确认后按清单逐条提交，每条使用独立且稳定的 `Idempotency-Key`；批次结束后一次汇总成功、失败和仍在处理的链接。
 - 链接解析受理后，使用创建响应的 `data.biz_id` 查询任务。确认完成并回读刚创建的笔记后，由当前调用 Skill 的助手在同一会话回复笔记标题和简短摘要。仍在解析时报告进度并保留任务 ID，用户追问时继续查询同一个任务。具体状态与回读规则见接口参考。
 

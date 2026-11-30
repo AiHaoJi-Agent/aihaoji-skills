@@ -16,6 +16,7 @@
     "skills/aihaoji/agents/",
     "skills/aihaoji/references/",
     "skills/aihaoji/scripts/check_aihaoji.py",
+    "skills/aihaoji/scripts/extract_tencent_recordings.py",
     "skills/aihaoji/scripts/install_aihaoji.py",
     "skills/aihaoji/scripts/install.mjs"
   ],
