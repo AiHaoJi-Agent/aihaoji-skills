@@ -495,6 +495,7 @@ def test_npm_package_uses_runtime_files_allowlist():
         "skills/aihaoji/agents/",
         "skills/aihaoji/references/",
         "skills/aihaoji/scripts/check_aihaoji.py",
+        "skills/aihaoji/scripts/extract_tencent_recordings.py",
         "skills/aihaoji/scripts/install_aihaoji.py",
         "skills/aihaoji/scripts/install.mjs",
     ]
@@ -787,3 +788,37 @@ def test_public_agent_compatibility_matrix_covers_supported_workflows():
     assert "可选辅助" in matrix
     assert "docs/agent-platform-compatibility.md" not in readme
     assert "docs/agent-platform-compatibility.md" in agents
+
+
+def test_extract_tencent_recordings_pairs_titles_and_passwords():
+    extract = load_script("extract_tencent_recordings.py").extract_recordings
+    assert extract(
+        "录制：周会\n日期：2026-11-30\n"
+        "录制文件：https://meeting.tencent.com/cw/First_1?share=1#player\n访问密码：Ab12\n"
+        "录制: 培训\n录制文件: https://meeting.tencent.com/crm/Second-2，密码: Qw34"
+    ) == [
+        {"url": "https://meeting.tencent.com/cw/First_1?share=1&Ab12#player", "title": "周会"},
+        {"url": "https://meeting.tencent.com/crm/Second-2?Qw34", "title": "培训"},
+    ]
+
+
+def test_extract_tencent_recordings_keeps_passwords_with_their_own_link():
+    extract = load_script("extract_tencent_recordings.py").extract_recordings
+    assert extract(
+        "https://meeting.tencent.com/cw/Public\n"
+        "https://example.com/another\n密码：DontUse\n"
+        "录制文件：https://meeting.tencent.com/crm/Protected?Ab12\n密码：Ab12\n"
+        "https://meeting.tencent.com/crm/Protected\n"
+        "https://meeting.tencent.com.example.org/crm/Ignore"
+    ) == [
+        {"url": "https://meeting.tencent.com/cw/Public", "title": ""},
+        {"url": "https://meeting.tencent.com/crm/Protected?Ab12", "title": ""},
+    ]
+
+
+def test_extract_tencent_recordings_prefers_password_over_an_earlier_query():
+    extract = load_script("extract_tencent_recordings.py").extract_recordings
+    assert extract(
+        "录制：周会\n录制文件：https://meeting.tencent.com/cw/Shared?share=1\n"
+        "录制文件：https://meeting.tencent.com/cw/Shared?share=1观看密码：Ab12"
+    ) == [{"url": "https://meeting.tencent.com/cw/Shared?share=1&Ab12", "title": "周会"}]
