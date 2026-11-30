@@ -26,6 +26,8 @@ REQUIRED_STRINGS = {
         "`note:list`：读取笔记列表",
         "## 3.2 创建链接解析任务",
         "### 支持的网址",
+        "每批最多 15 条",
+        "接口每次只接收一个 `url`",
         "YouTube 不支持",
         "`bili2233.cn`",
         "`xhslink.cn`",
