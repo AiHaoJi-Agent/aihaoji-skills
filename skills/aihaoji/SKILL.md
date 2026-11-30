@@ -125,7 +125,7 @@ Hermes Agent 对本仓库使用 `skills.external_dirs`。不要同时保留多�
 - 看划线/高亮/批注/我的记录：调详情接口并传 `include_records=true`；重点读取 `data.records_detail.records`、`data.records_detail.my_record`、`data.records_detail.ai_highlights` 和 `data.records_detail.ai_highlights_status`。
 - 创建空白笔记：先询问并确认标题、目标笔记本和 Markdown 正文摘要，再调用 `POST /agent-open/api/v1/notes`；创建成功后用返回的 `note_id` 调详情接口 `semantic_view=full` 回读验证。
 - 用户发送链接并要求保存/解析时，先按接口参考的「支持的网址」核对来源，仅为支持的链接创建解析任务。YouTube 不支持。不要把链接当作空白笔记正文，也不要只回复解释；用户指定笔记本名或路径时，先用 `/folders` 查到唯一对应的真实 ID，再填入顶层 `folder_id`。同名时先列出完整路径让用户选择。未指定笔记本时省略 `folder_id`，由服务端选择默认笔记本。
-- 创建任务前展示来源、目标笔记本和解析操作并等待用户确认。确认后只提交一次；使用同一逻辑操作稳定的 `Idempotency-Key` 重试，不能因网络超时换新键盲目重建。
+- 每批最多 15 条不同的受支持链接。超过上限时请用户选定本批链接，提交前一次展示完整清单和目标笔记本并等待确认。确认后按清单逐条提交，每条使用独立且稳定的 `Idempotency-Key`；批次结束后一次汇总成功、失败和仍在处理的链接。
 - 链接解析受理后，使用创建响应的 `data.biz_id` 查询任务。确认完成并回读刚创建的笔记后，由当前调用 Skill 的助手在同一会话回复笔记标题和简短摘要。仍在解析时报告进度并保留任务 ID，用户追问时继续查询同一个任务。具体状态与回读规则见接口参考。
 
 - 内容解析仅接受支持的网络链接。文件、音视频附件请提示用户前往网页上传解析。服务端将输入、输出语言设为中文，并在用户已设置默认模板时记录该模板。请求体不传 `ctrl_params`。
