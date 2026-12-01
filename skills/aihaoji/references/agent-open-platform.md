@@ -14,6 +14,7 @@
   - [2.4 批量移动 Ai好记 笔记本](#24-批量移动-ai好记-笔记本)
 - [3. 搜索 Ai好记内容列表](#3-搜索-ai好记内容列表)
 - [3.1 创建 Ai好记空白笔记](#31-创建-ai好记空白笔记)
+- [3.2 创建链接解析任务](#32-创建链接解析任务)
 - [4. 查询 Ai好记详情](#4-查询-ai好记详情)
   - [4.1 通过详情查询划线、批注、我的记录](#41-通过详情查询划线批注我的记录)
 - [5. 移动单篇笔记到指定笔记本](#5-移动单篇笔记到指定笔记本)
@@ -63,7 +64,7 @@ Authorization: sk-sxxxxxxxxxxxxxxxx
 
 - `note:list`：读取笔记列表
 - `note:read`：读取笔记详情、语义视图、划线、批注、我的记录
-- `note:create`：创建空白笔记并写入 Markdown 正文
+- `note:create`：创建空白笔记并写入 Markdown 正文，或提交链接解析任务
 - `folder:list`：读取笔记本树
 - `folder:write`：创建、重命名、删除和移动笔记本
 - `note:move`：移动单篇或批量移动笔记
@@ -315,6 +316,100 @@ POST /agent-open/api/v1/notes
 - 首版支持标题、粗体、斜体、删除线、列表、任务列表、表格、链接、自动 URL、代码块和引用等 Markdown；图片语法降级为链接，不支持附件、图片上传、`@` 引用、编辑、追加、删除或批量创建。
 - 创建前必须展示标题、目标笔记本、正文摘要和字数，并等待用户明确确认；确认后才调用写接口。
 - 创建成功后必须使用返回的 `note_id` 调用详情接口，传 `semantic_view=full` 回读正文验证。
+
+## 3.2 创建链接解析任务
+
+内容解析任务与空白笔记是两种不同操作：用户给出链接并要求解析时创建解析任务；用户明确要求空白笔记或保存提供的 Markdown 正文时，才使用 `POST /notes`。
+
+### 支持的网址
+
+仅提交下表列出的 HTTP(S) 链接，按 URL 的主机名和路径识别。域名匹配其本身或表中适用的子域名，域名出现在路径、查询参数或其他域名中时不算匹配。链接须指向具体内容，首页、个人主页和无法定位到单条内容的列表暂不支持。
+
+| 来源 | 可识别的链接 |
+| --- | --- |
+| B 站 | `bilibili.com` 及 `www`、`m` 等子域名的单个视频；短链 `b23.tv` 和 `bili2233.cn` |
+| 小宇宙 | `xiaoyuzhoufm.com/episode/…`，含 `www` |
+| 小红书 | `xiaohongshu.com`、`rednote.com` 的单篇分享链接，或 `xhslink.com`、`xhslink.cn` 的短链，保留分享参数 |
+| 抖音 | `douyin.com`、`iesdouyin.com` 的视频或分享短链，支持带 `modal_id` 的精选视频 |
+| 快手 | `kuaishou.com`、`gifshow.com` 的视频或分享短链 |
+| 央视 | `tv.cctv.com`、`v.cctv.com`、`tv.cctv.cn`、`v.cctv.cn` 的具体视频 |
+| 知乎 | `zhihu.com` 及其子域名的 `/zvideo/…` |
+| 微信公众号 | `mp.weixin.qq.com/s/…` 或带文章参数的 `mp.weixin.qq.com/s?…` |
+| 今日头条 | `toutiao.com` 的具体文章、视频或分享短链 |
+| 雪球 | `xueqiu.com/vod/…` 和 `www.xueqiu.com/vod/…`，提交时将主机名统一为 `xueqiu.com` |
+| 喜马拉雅 | `ximalaya.com/sound/…` 的单集或 `xima.tv` 分享短链 |
+| 腾讯会议 | `meeting.tencent.com/crm/…` 和 `meeting.tencent.com/cw/…` 的录制分享链接 |
+| Apple 播客 | `podcasts.apple.com` 的单集链接 |
+
+`bili2233.cn` 是可识别的 B 站输入短链，提交前将它还原成表内的单个 B 站视频长链。无法确认目标视频时，请用户提供视频原链接。小红书图文和今日头条文章是否能保存，以解析任务终态为准。
+
+微信公众号文章、小红书图文和今日头条文章由开放平台的网页文章队列处理。遇到旧环境返回来源不支持时，提示该环境暂未开放文章解析。
+
+**YouTube 不支持**，包括 `youtube.com`、`youtu.be` 及其子域名。B 站 `/opus/`、`/read/`，小宇宙博客，喜马拉雅 `/news/`、`/topic/`，知乎文章和问答，以及掘金、少数派、CSDN、网盘和媒体直链均不提交。混合输入时只将支持的链接列入确认计划，并逐条指出不支持的链接；全部不支持时直接说明原因。
+
+### 小红书分享链接
+
+- 以 URL 的主机名识别小红书和 RedNote。分享文案中的 `xhslink.com`、`xhslink.cn` 短链缺少协议时补 `https://`，保留路径和查询参数。
+- 单篇笔记长链保留原始 `xsec_token`、`xsec_source` 及其编码。仅在 `/user/profile/{user_id}/{note_id}` 的路径明确包含笔记 ID 时转为 `/explore/{note_id}`，原始分享参数一起保留。单独的用户主页不创建笔记。
+- 分享参数缺失、短链失效或服务端无法识别图文或视频时，提示用户在小红书 App 选择「分享 → 复制链接」，然后粘贴完整分享内容。
+
+### 播客和音频
+
+来源为 `xiaoyuzhou`、`ximalaya`、`apple_podcast` 时按音频处理。没有封面或抽帧图片时仍可提交创建，只有用户提供了可靠的封面地址时才传 `img_url`。回读以标题、总结、正文为准，缺图时直接展示可用的文字。
+
+### 腾讯会议录制
+
+将用户粘贴的原始分享文本通过标准输入传给 Skill 目录中的 `python3 scripts/extract_tencent_recordings.py`，读取返回的 JSON 列表。每项含 `url` 和 `title`。脚本只提取 `/crm/` 和 `/cw/` 的录制链接。同一份消息里的其他来源链接继续按白名单处理。
+
+- 录制标题来自「录制」，链接来自「录制文件」或单独粘贴的录制链接。「密码」「访问密码」「观看密码」只关联同一条链接。遇到下一条链接或录制标题即停止匹配，避免串用密码。
+- 在查询部分追加原始密码。已有查询参数时用 `&`，否则用 `?`，例如 EX`&`LE。已附在链接中的同一密码不再追加。
+- 提交时使用脚本返回的 `url`；有录制标题时将 `title` 填到 `name`。确认清单展示录制标题和不含密码的地址。终态仍按任务状态和可读产物核验。
+- 宿主无法运行脚本时，按相同规则提取。存在多条录制且密码归属不清时，只确认无法配对的条目。
+
+### 链接任务
+
+```http
+POST /agent-open/api/v1/note-tasks
+Authorization: sk-sxxxxxxxx
+Content-Type: application/json
+Idempotency-Key: <同一逻辑操作的稳定随机键>
+```
+
+```json
+{
+  "url": "https://example.com/article",
+  "folder_id": 123,
+  "name": "可选标题"
+}
+```
+
+- Skill 创建解析任务时必须传 `url`。服务端将输入、输出语言设为中文，并在用户已设置默认模板时记录该模板。请求体不传 `ctrl_params`。
+- `folder_id` 可省略；省略时使用默认笔记本。用户指定笔记本名或路径时，通过 `/folders` 查得唯一真实 ID 后填入顶层 `folder_id`。若同名或路径不明确，先请用户选定完整路径。
+- `name`、`author`、`img_url` 可选；仅在调用方有可靠值时传入。
+- API Key 必须具备 `note:create` 权限。仅支持服务端已识别的链接来源；不支持的来源或解析失败会返回错误，不得报告任务已创建。
+- `Idempotency-Key` 用于避免超时重试重复建任务；同一操作重试必须复用同一个键及相同请求体。相同键配不同参数会得到 `409`。
+
+### 批量提交
+
+每批最多 15 条不同的受支持链接。去重后展示完整清单、未纳入的链接及目标笔记本，一次确认整批。超过 15 条时请用户先选定本批链接。
+
+接口每次只接收一个 `url`。确认后按清单顺序逐条调用创建接口，每条用独立且稳定的 `Idempotency-Key`。单条失败时记录结果并继续；遇到鉴权或额度耗尽时停止提交，说明剩余条目未提交。遇到临时限流按返回的 `Retry-After` 等待，再用原键重试该条。按各自的 `data.biz_id` 回查，统一回复已保存、失败、未提交和仍在处理的条目。失败原因优先取任务的 `data.remark`，缺少时直接报告解析失败。
+
+### 确认、幂等与状态查询
+
+- 创建任务属于写操作：先说明解析链接和目标笔记本并等待明确确认，再按计划提交创建请求。
+- 创建响应的 `code=0`、`data.success=true` 且 `data.biz_id` 有值表示任务已受理。用该 `data.biz_id` 作为 `task_id` 查询：
+
+```http
+GET /agent-open/api/v1/note-tasks/{task_id}
+Authorization: sk-sxxxxxxxx
+```
+
+- 状态接口要求 `note:read`，只返回当前 API Key 用户自己的任务。按服务端返回的 `status`、`process_percent`、`remark` 如实回复；不能用 HTTP 200 推断解析完成。
+- 状态为 `finish` 或 `finished` 时，以状态响应的 `data.task_id` 作为笔记 ID，读取 `GET /agent-open/api/v1/notes/{note_id}?semantic_view=summary`。核对返回的笔记 ID 后，使用实际标题与 `data.semantic_markdown` 在当前 Skill 会话给出简短摘要。
+- 笔记没有现成总结时，改读同一笔记的 `semantic_view=full`，按需分段读取，由调用 Skill 的助手概括已读到的正文。正文也暂不可读时，告知笔记已完成、当前暂无可读内容。缺少 `note:read` 权限时说明无法查询或回读。
+- 任务仍在等待、确认或处理中时，按未完成处理。当前会话可短时跟进，仍未完成就返回最新进度和任务 ID，用户再次询问时续查同一任务。只在宿主支持持续运行时继续等待。遇到 `fail`、`invalid`、`cancel` 或 `deleted` 停止等待并说明状态及接口返回的原因。
+- 创建接口支持 `Idempotency-Key`，服务端保留幂等记录 24 小时；相同操作的重试复用原键。若创建结果不确定，先查询任务/状态，不要换键重发。
 
 ## 4. 查询 Ai好记详情
 
