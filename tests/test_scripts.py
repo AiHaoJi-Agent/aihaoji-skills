@@ -464,11 +464,11 @@ def test_skill_docs_cover_read_quota_and_rate_limit_reset():
     skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
     reference = (SKILL_ROOT / "references" / "agent-open-platform.md").read_text(encoding="utf-8")
 
-    assert "每日 500 次" in skill
+    assert "每日 2,000 次" in skill
     assert "不要用 `/notes` 轮询消耗读取额度" in skill
     assert "### 额度与限流" in reference
     assert "300 次/日、1,000 次/月" in reference
-    assert "500 次/日" in reference
+    assert "2,000 次/日" in reference
     assert "`Retry-After` 是距离重置的秒数" in reference
     assert "`data.article_biz_id` 作为笔记 ID" in reference
     assert "以状态响应的 `data.task_id` 作为笔记 ID" not in reference

@@ -21,7 +21,7 @@ REQUIRED_STRINGS = {
         "content_markdown",
         "note:create",
         "创建空白笔记",
-        "每日 500 次",
+        "每日 2,000 次",
     ],
     "skills/aihaoji/references/agent-open-platform.md": [
         "`note:list`：读取笔记列表",
@@ -53,7 +53,7 @@ REQUIRED_STRINGS = {
         "`data.article_biz_id` 作为笔记 ID",
         "### 额度与限流",
         "300 次/日、1,000 次/月",
-        "500 次/日",
+        "2,000 次/日",
         "`Retry-After` 是距离重置的秒数",
     ],
     "README.md": [

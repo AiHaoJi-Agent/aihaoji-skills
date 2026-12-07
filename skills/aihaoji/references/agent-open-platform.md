@@ -418,9 +418,9 @@ Authorization: sk-sxxxxxxxx
 | 额度 | 上限 | 计入接口 |
 | --- | --- | --- |
 | 写入笔记 | 300 次/日、1,000 次/月 | `notes.create`、`note_tasks.create`、Agent 内容创建 |
-| 笔记读取 | 500 次/日 | `notes.list`、`notes.get`、`notes.create`、`folders.list`、`notes.records` |
+| 笔记读取 | 2,000 次/日 | `notes.list`、`notes.get`、`notes.create`、`folders.list`、`notes.records` |
 
-- `note_tasks.create`（链接解析任务）占用写入额度，不占用 500 次读取额度；`GET /note-tasks/{task_id}` 只受 API Key 自身的接口限额约束。解析进度应始终查任务状态，不要反复拉 `/notes` 列表或详情。
+- `note_tasks.create`（链接解析任务）占用写入额度，不占用 2,000 次读取额度；`GET /note-tasks/{task_id}` 只受 API Key 自身的接口限额约束。解析进度应始终查任务状态，不要反复拉 `/notes` 列表或详情。
 - 读取额度耗尽时，笔记列表、详情、笔记本列表和创建接口都会被拒绝；写入额度耗尽时，创建空白笔记和解析任务都会被拒绝。两者都要等到北京时间次日 0 点或下月 1 日 0 点才恢复。
 - 限流响应沿用旧契约：HTTP 200，响应体 `code=10001`，`message` 是限流器返回的真实原因（今日写入额度、本月写入额度、接口每日/每月上限等），`Retry-After` 是距离重置的秒数。不要把 `code=10001` 一律当成 60 秒临时限流。
 - 收到额度类 429 时立即停止本批提交，向用户说明是哪个额度、何时重置，并保留已创建的任务 ID；只有文案明确是临时频率限制时，才按 `Retry-After` 等待后用原 `Idempotency-Key` 重试。
