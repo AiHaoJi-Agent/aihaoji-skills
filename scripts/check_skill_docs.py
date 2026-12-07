@@ -21,6 +21,7 @@ REQUIRED_STRINGS = {
         "content_markdown",
         "note:create",
         "创建空白笔记",
+        "每日 500 次",
     ],
     "skills/aihaoji/references/agent-open-platform.md": [
         "`note:list`：读取笔记列表",
@@ -49,6 +50,11 @@ REQUIRED_STRINGS = {
         "ai_highlights",
         "records_detail",
         "`target_folder_id` 必须来自",
+        "`data.article_biz_id` 作为笔记 ID",
+        "### 额度与限流",
+        "300 次/日、1,000 次/月",
+        "500 次/日",
+        "`Retry-After` 是距离重置的秒数",
     ],
     "README.md": [
         "自动归类整理",
@@ -73,6 +79,7 @@ FORBIDDEN_STRINGS = {
         "创建链接或文件解析任务",
         "storage_file_id",
         "上传凭证",
+        "以状态响应的 `data.task_id` 作为笔记 ID",
         '"folder_id": 123\n}',
         "顶层笔记本传空",
         "`parent_id` 可为空，表示创建顶层笔记本",

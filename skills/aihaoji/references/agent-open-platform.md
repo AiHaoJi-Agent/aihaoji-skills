@@ -406,10 +406,25 @@ Authorization: sk-sxxxxxxxx
 ```
 
 - 状态接口要求 `note:read`，只返回当前 API Key 用户自己的任务。按服务端返回的 `status`、`process_percent`、`remark` 如实回复；不能用 HTTP 200 推断解析完成。
-- 状态为 `finish` 或 `finished` 时，以状态响应的 `data.task_id` 作为笔记 ID，读取 `GET /agent-open/api/v1/notes/{note_id}?semantic_view=summary`。核对返回的笔记 ID 后，使用实际标题与 `data.semantic_markdown` 在当前 Skill 会话给出简短摘要。
+- 状态为 `finish` 或 `finished` 时，以状态响应的 `data.article_biz_id` 作为笔记 ID（`data.task_id` 是解析任务 ID，不能当笔记 ID），读取 `GET /agent-open/api/v1/notes/{note_id}?semantic_view=summary`。若 `article_biz_id` 为空，说明笔记尚未落库，稍后用同一任务 ID 再查。核对返回的笔记 ID 后，使用实际标题与 `data.semantic_markdown` 在当前 Skill 会话给出简短摘要。
 - 笔记没有现成总结时，改读同一笔记的 `semantic_view=full`，按需分段读取，由调用 Skill 的助手概括已读到的正文。正文也暂不可读时，告知笔记已完成、当前暂无可读内容。缺少 `note:read` 权限时说明无法查询或回读。
 - 任务仍在等待、确认或处理中时，按未完成处理。当前会话可短时跟进，仍未完成就返回最新进度和任务 ID，用户再次询问时续查同一任务。只在宿主支持持续运行时继续等待。遇到 `fail`、`invalid`、`cancel` 或 `deleted` 停止等待并说明状态及接口返回的原因。
 - 创建接口支持 `Idempotency-Key`，服务端保留幂等记录 24 小时；相同操作的重试复用原键。若创建结果不确定，先查询任务/状态，不要换键重发。
+
+### 额度与限流
+
+开放平台按当前 API Key 对应用户统计两份额度，均按北京时间自然日/自然月重置：
+
+| 额度 | 上限 | 计入接口 |
+| --- | --- | --- |
+| 写入笔记 | 300 次/日、1,000 次/月 | `notes.create`、`note_tasks.create`、Agent 内容创建 |
+| 笔记读取 | 500 次/日 | `notes.list`、`notes.get`、`notes.create`、`folders.list`、`notes.records` |
+
+- `note_tasks.create`（链接解析任务）占用写入额度，不占用 500 次读取额度；`GET /note-tasks/{task_id}` 只受 API Key 自身的接口限额约束。解析进度应始终查任务状态，不要反复拉 `/notes` 列表或详情。
+- 读取额度耗尽时，笔记列表、详情、笔记本列表和创建接口都会被拒绝；写入额度耗尽时，创建空白笔记和解析任务都会被拒绝。两者都要等到北京时间次日 0 点或下月 1 日 0 点才恢复。
+- 限流响应沿用旧契约：HTTP 200，响应体 `code=10001`，`message` 是限流器返回的真实原因（今日写入额度、本月写入额度、接口每日/每月上限等），`Retry-After` 是距离重置的秒数。不要把 `code=10001` 一律当成 60 秒临时限流。
+- 收到额度类 429 时立即停止本批提交，向用户说明是哪个额度、何时重置，并保留已创建的任务 ID；只有文案明确是临时频率限制时，才按 `Retry-After` 等待后用原 `Idempotency-Key` 重试。
+- 429 的 `message` 可能包含中文额度文案，展示时原样转述，不要改写为“请求失败”。
 
 ## 4. 查询 Ai好记详情
 
