@@ -474,6 +474,24 @@ def test_skill_docs_cover_read_quota_and_rate_limit_reset():
     assert "以状态响应的 `data.task_id` 作为笔记 ID" not in reference
 
 
+def test_skill_docs_cover_note_rename_contract():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    reference = (SKILL_ROOT / "references" / "agent-open-platform.md").read_text(encoding="utf-8")
+
+    assert "PUT /agent-open/api/v1/notes/{note_id}" in skill
+    assert "`note:write`" in skill
+    assert "重命名笔记 / 批量重命名笔记" in skill
+    assert "## 3.3 重命名 Ai好记 笔记" in reference
+    assert "#33-重命名-ai好记-笔记" in reference
+    assert "PUT /agent-open/api/v1/notes/{note_id}" in reference
+    assert "`note:write`" in reference
+    assert "`notes.rename`" in reference
+    assert "最长 200 字符" in reference
+    assert "同笔记本内不允许重名" in reference
+    assert "`data.note_id`" in reference
+    assert "`data.name`" in reference
+
+
 def test_skill_docs_use_parent_id_zero_for_root_folder_creation():
     skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
     reference = (SKILL_ROOT / "references" / "agent-open-platform.md").read_text(encoding="utf-8")
