@@ -1,6 +1,6 @@
 # Ai好记 Agent Open Platform 参考
 
-这个 skill 主要依赖开放平台的鉴权、笔记本管理、笔记列表、空白笔记创建、笔记详情、记录读取和笔记移动能力。
+这个 skill 主要依赖开放平台的鉴权、笔记本管理、笔记列表、空白笔记创建、笔记重命名、笔记详情、记录读取和笔记移动能力。
 
 ## 目录
 
@@ -15,6 +15,7 @@
 - [3. 搜索 Ai好记内容列表](#3-搜索-ai好记内容列表)
 - [3.1 创建 Ai好记空白笔记](#31-创建-ai好记空白笔记)
 - [3.2 创建链接解析任务](#32-创建链接解析任务)
+- [3.3 重命名 Ai好记 笔记](#33-重命名-ai好记-笔记)
 - [4. 查询 Ai好记详情](#4-查询-ai好记详情)
   - [4.1 通过详情查询划线、批注、我的记录](#41-通过详情查询划线批注我的记录)
 - [5. 移动单篇笔记到指定笔记本](#5-移动单篇笔记到指定笔记本)
@@ -65,11 +66,12 @@ Authorization: sk-sxxxxxxxxxxxxxxxx
 - `note:list`：读取笔记列表
 - `note:read`：读取笔记详情、语义视图、划线、批注、我的记录
 - `note:create`：创建空白笔记并写入 Markdown 正文，或提交链接解析任务
+- `note:write`：编辑/重命名笔记（存量已具备写权限的 API Key 由后端自动兼容开通）
 - `folder:list`：读取笔记本树
 - `folder:write`：创建、重命名、删除和移动笔记本
 - `note:move`：移动单篇或批量移动笔记
 
-写入接口返回 `401` / `403` 时，优先提示用户检查 API Key 和应用是否具备 `note:create`、`folder:write` 或 `note:move`。
+写入接口返回 `401` / `403` 时，优先提示用户检查 API Key 和应用是否具备 `note:create`、`note:write`、`folder:write` 或 `note:move`。
 
 ## 参数来源约定
 
@@ -82,7 +84,7 @@ Agent 不能编造内部 ID，所有写接口参数都必须来自读取接口�
 | `target_folder_id` | 来自 `GET /agent-open/api/v1/folders` 返回的真实目标笔记本 ID；单篇/批量移动笔记和批量移动笔记本请求体使用这个字段，与 PC 端 `/api/v1/folder/batch/move` 的 `BatchMoveRequest.target_folder_id` 保持一致；移动笔记本到根目录可传 `-1` |
 | `note_id` | 来自 `GET /agent-open/api/v1/notes` 返回的真实笔记 ID，或详情接口解析出的真实 `note_id` |
 | `move_item_list` | 与 PC 端移动接口同形；笔记使用 `move_type=1`，笔记本使用 `move_type=2`，`item_id` 必须是真实 `note_id` 或 `folder_id` |
-| `name` | 用户输入或 AI 整理计划中生成并经用户确认的笔记本名 |
+| `name` | 用户输入或 AI 整理计划中生成并经用户确认的笔记本名，或重命名笔记时的新笔记名称 |
 | `keyword` | 用户搜索词、URL、主题词或日期范围转换出的检索词 |
 | `include_records` | 用户需要划线、批注、我的记录，或 AI 自动归类需要用户标注依据时传 `true` |
 
@@ -425,6 +427,40 @@ Authorization: sk-sxxxxxxxx
 - 限流响应沿用旧契约：HTTP 200，响应体 `code=10001`，`message` 是限流器返回的真实原因（今日写入额度、本月写入额度、接口每日/每月上限等），`Retry-After` 是距离重置的秒数。不要把 `code=10001` 一律当成 60 秒临时限流。
 - 收到额度类 429 时立即停止本批提交，向用户说明是哪个额度、何时重置，并保留已创建的任务 ID；只有文案明确是临时频率限制时，才按 `Retry-After` 等待后用原 `Idempotency-Key` 重试。
 - 429 的 `message` 可能包含中文额度文案，展示时原样转述，不要改写为“请求失败”。
+- `PUT /agent-open/api/v1/notes/{note_id}`（重命名笔记）走独立接口级限流 `notes.rename`，不扣减上述写入笔记与笔记读取共享额度池。
+
+## 3.3 重命名 Ai好记 笔记
+
+接口：
+
+```http
+PUT /agent-open/api/v1/notes/{note_id}
+```
+
+权限要求：
+
+- `note:write`（笔记编辑；存量已具备写权限的 API Key 由后端自动兼容开通）
+
+请求体：
+
+```json
+{
+  "name": "新笔记名称"
+}
+```
+
+说明：
+
+- 参数约束：`name` 必填，后端会自动去除首尾空白；去空白后不能为空，最长 200 字符，禁止包含换行符或控制字符
+- 新旧名称一致时幂等返回成功
+- 同笔记本内不允许重名；如后端返回重名错误，skill 应透传错误语义并请用户提供新名称
+- 返回重点：`data.note_id`、`data.name`
+- 限流：走独立接口级限流 `notes.rename`，不扣减写入笔记（300 次/日、1,000 次/月）与笔记读取（2,000 次/日）共享额度池
+- 确认与回读流程：
+  - 重命名前必须先通过 `GET /agent-open/api/v1/notes` 或详情接口定位真实 `note_id`，不允许编造 ID
+  - 展示旧标题与新标题变更计划并等待用户明确确认，确认前不得调用写接口
+  - 批量重命名时，一次展示完整的「旧标题 -> 新标题」清单并等待确认；确认后逐篇调用 `PUT /agent-open/api/v1/notes/{note_id}`，单篇失败时记录原因并继续，最终汇总成功与失败结果
+  - 完成后调用 `GET /agent-open/api/v1/notes/{note_id}` 或列表接口回读验证新标题
 
 ## 4. 查询 Ai好记详情
 
@@ -792,7 +828,7 @@ GET /agent-open/api/v1/notes?page_no=1&page_size=10&keyword=https%3A%2F%2Fwww.bi
 
 - 用已有 API Key 读你的笔记和用户记录
 - 完成“校验 -> 笔记本 / 搜索 -> 详情 / 记录 / 整理写入”的调用链
-- 在用户确认后创建笔记本、移动笔记、移动笔记本和批量移动笔记
+- 在用户确认后创建/重命名笔记本、重命名笔记、移动笔记、移动笔记本和批量移动笔记
 - 通过共享配置让 OpenClaw、Codex、Claude Code、Hermes Agent 共用同一份 Ai好记配置
 
 ## 详情查看规则
@@ -829,7 +865,7 @@ skill 侧需要明确提示用户以下可能性：
 - API Key 已停用
 - API Key 已删除
 - 当前 API Key 对应用户不是会员用户
-- API Key 缺少 `note:list`、`note:read`、`folder:list`、`folder:write` 或 `note:move`
+- API Key 缺少 `note:list`、`note:read`、`note:create`、`note:write`、`folder:list`、`folder:write` 或 `note:move`
 - API Key 对应应用、用户绑定或授权关系失效
 
 不允许只说“请求失败”或“接口异常”。
