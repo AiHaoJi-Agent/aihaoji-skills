@@ -315,9 +315,33 @@ POST /agent-open/api/v1/notes
 
 - `content_markdown` 必填，最多 100000 个字符；服务端会转换为安全 HTML 保存，开放 HTML 会作为普通文本转义。
 - `title` 可选，缺省时沿用现有空白笔记标题规则；`folder_id` 可选，缺省使用默认笔记本。
-- 首版支持标题、粗体、斜体、删除线、列表、任务列表、表格、链接、自动 URL、代码块和引用等 Markdown；图片语法降级为链接，不支持附件、图片上传、`@` 引用、编辑、追加、删除或批量创建。
+- 支持标题、粗体、斜体、删除线、列表、任务列表、表格、链接、自动 URL、代码块和引用等 Markdown；普通 `http(s)` 外链图片语法降级为链接，本地图片须先调用 `POST /agent-open/api/v1/note-images` 上传拿到 `aihaoji-asset://storage_xxx` 占位符后再写入正文；仍不支持普通附件、`@` 引用、编辑正文、追加或批量创建。
 - 创建前必须展示标题、目标笔记本、正文摘要和字数，并等待用户明确确认；确认后才调用写接口。
-- 创建成功后必须使用返回的 `note_id` 调用详情接口，传 `semantic_view=full` 回读正文验证。
+- 创建成功后必须使用返回的 `note_id` 调用详情接口，传 `semantic_view=full` 回读正文验证（私有图片将自动返回短时签名 URL，`include_export_markdown=true` 与 `images` 映射同理，请勿持久化签名地址）。
+
+### 3.1.1 上传与清理空白笔记图片
+
+```http
+POST /agent-open/api/v1/note-images
+```
+
+权限要求：`note:create`（独立限流 `note-images.upload`，不占用 `notes.create` 每日共享池）。
+
+请求：`multipart/form-data`，字段 `file`（必填，JPEG / PNG / GIF / WEBP / BMP / TIFF，拒绝 SVG，单张 ≤ 10MB、≤ 4000 万像素），可选 `alt`；建议携带 `Idempotency-Key` 请求头（24 小时内同文件重试返回同一 `asset_id` 并实时刷新 `preview_url` 与最新 `quota`，不同文件返回 `409`）。
+
+返回要点：
+
+- `asset_id`：`storage_xxx`，唯一资产标识，计入用户云空间额度；
+- `preview_url` / `expires_at`：短时签名预览地址（默认 1 小时），勿持久化；
+- `markdown`：`![alt](aihaoji-asset://storage_xxx)`，直接放入 `POST /notes` 的 `content_markdown` 中以绑定到新建笔记。
+
+未绑定清理（可选）：
+
+```http
+DELETE /agent-open/api/v1/note-images/{asset_id}
+```
+
+权限要求：`note:create`。仅允许删除当前用户未绑定任何笔记的图片资产并立即释放额度；已绑定资产返回 `409`。未绑定草稿图超过 24 小时也会由服务端自动回收并释放额度。
 
 ## 3.2 创建链接解析任务
 
